@@ -9,7 +9,10 @@ class AtomhopDesktop < Formula
   depends_on "rust" => :build
   depends_on arch: :arm64
   depends_on :macos
-  depends_on macos: :sonoma
+
+  on_macos do
+    depends_on macos: :sonoma
+  end
 
   resource "atomhop-core" do
     url "https://github.com/AtomHop/atomhop-cli/archive/6a90df262447c11c8d1888847182393d13568ec6860ec5c2f179169671cfe814.tar.gz"
