@@ -1,4 +1,4 @@
-"""Check repository copy, package versions and shared release digests."""
+"""Check repository copy, the single desktop cask and its release pin."""
 
 from pathlib import Path
 import re
@@ -22,31 +22,18 @@ if failures:
     raise SystemExit("Use English throughout the repository. Check " + ", ".join(failures))
 print("No untranslated copy or localized links found.")
 
-cli = Path("Formula/atomhop.rb").read_text()
-source = Path("Formula/atomhop-local.rb").read_text()
-cask = Path("Casks/atomhop-desktop.rb").read_text()
-
-
-def version(recipe):
-    (value,) = re.findall(r'^\s+version "([^"]+)"$', recipe, re.MULTILINE)
-    return value
-
-
-def digests(recipe):
-    return re.findall(r'^\s+sha256 "([0-9a-f]{64})"$', recipe, re.MULTILINE)
-
-
-current = version(cli)
-assert current == version(source) == version(cask)
-mac, linux = digests(cli)
-archive, embedded = digests(source)
-(desktop,) = digests(cask)
-assert embedded == mac
-assert len({mac, linux, archive, desktop}) == 4
-assert f"v{current}.tar.gz" in source
-assert f"/v{current}/atomhop-v{current}-macos-arm64.tar.gz" in source
-assert 'depends_on cask: "proxybridge"' in cask
-assert 'app "AtomHop.app"' in cask
+casks = sorted(Path("Casks").rglob("*.rb"))
+assert casks == [Path("Casks/atomhop-desktop.rb")]
+assert not list(Path("Formula").rglob("*.rb"))
+cask = casks[0].read_text()
+(version,) = re.findall(r'^  version "(\d+\.\d+\.\d+-alpha\.\d+)"$', cask, re.MULTILINE)
+(digest,) = re.findall(r'^  sha256 "([0-9a-f]{64})"$', cask, re.MULTILINE)
+assert 'url "https://github.com/AtomHop/atomhop-desktop/releases/download/v#{version}/AtomHop-v#{version}-macos-arm64.zip"' in cask
+assert 'depends_on arch: :arm64' in cask and 'depends_on macos: ">= :sonoma"' in cask
+assert 'depends_on cask:' not in cask and 'depends_on formula:' not in cask
+assert re.findall(r'^  app "([^"]+)"$', cask, re.MULTILINE) == ["AtomHop.app"]
 readme = Path("README.md").read_text()
-assert set(re.findall(r"\d+\.\d+\.\d+-alpha\.\d+", readme)) == {current}
-print("Verified aligned AtomHop release pins for", current)
+assert set(re.findall(r"\d+\.\d+\.\d+-alpha\.\d+", readme)) == {version}
+assert re.findall(r"^brew install (.+)$", readme, re.MULTILINE) == ["--cask atomhop/tap/atomhop-desktop"]
+assert "https://github.com/AtomHop/atomhop-cli/releases/tag/v" + version in readme
+print("Verified one native desktop cask", version, digest)

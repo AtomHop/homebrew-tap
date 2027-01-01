@@ -14,62 +14,31 @@ env:
   HOMEBREW_NO_ENV_HINTS: "1"
 jobs:
   tap:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    runs-on: macos-26
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check repository copy and release pins
+      - name: Check the only supported cask and release pin
         run: python3 -I scripts/check.py
-      - name: Use the preinstalled Linuxbrew
-        if: runner.os == 'Linux'
-        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
-      - name: Install the CLI from this exact tap commit
+      - name: Install the exact cask and check the application bundle
         run: |
           set -euo pipefail
           brew --version
           brew tap atomhop/tap "$GITHUB_WORKSPACE"
           test "$(git -C "$(brew --repo atomhop/tap)" rev-parse HEAD)" = "$(git rev-parse HEAD)"
-          brew install --formula atomhop/tap/atomhop
-          atomhop version
-          brew test atomhop/tap/atomhop
-      - name: Check the provider without installing or running it
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          brew fetch --cask proxybridge
-          pkg="$(brew --cache --cask proxybridge)"
-          pkgutil --check-signature "$pkg" | grep -F L4HJT32Z59
-          spctl --assess --type install "$pkg"
-      - name: Install the desktop archive in an isolated app directory
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
           apps="$RUNNER_TEMP/Apps"
           mkdir "$apps"
-          brew install --cask --skip-cask-deps --appdir="$apps" atomhop/tap/atomhop-desktop
-          brew info --json=v2 --cask atomhop/tap/atomhop-desktop |
-            python3 -c 'import json,sys; assert "proxybridge" in json.load(sys.stdin)["casks"][0]["depends_on"]["cask"]'
+          brew install --cask --appdir="$apps" atomhop/tap/atomhop-desktop
           app="$apps/AtomHop.app"
           codesign --verify --deep --strict "$app"
-          cmp "$(brew --prefix atomhop)/bin/atomhop" "$app/Contents/Helpers/atomhop"
-          test ! -d "$app/Contents/Library/SystemExtensions"
+          test "$(find "$app" -type f -perm -100)" = "$app/Contents/MacOS/AtomHop"
+          test ! -e "$app/Contents/Helpers"
+          test ! -e "$app/Contents/Library/SystemExtensions"
+          test -f "$app/Contents/Resources/Core/THIRD-PARTY.md"
+          version="$(/usr/bin/plutil -extract AtomHopRelease raw -o - "$app/Contents/Info.plist")"
+          grep -Fx "  version \"$version\"" Casks/atomhop-desktop.rb
           brew uninstall --cask atomhop/tap/atomhop-desktop
           test ! -e "$app"
-      - name: Compile the local desktop formula
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          brew install --formula atomhop/tap/atomhop-local
-          brew test atomhop/tap/atomhop-local
-          test -x "$(brew --prefix atomhop-local)/bin/atomhop-local"
-          brew uninstall atomhop/tap/atomhop-local
-      - name: Remove the CLI and tap
-        run: |
-          brew uninstall atomhop/tap/atomhop
           brew untap atomhop/tap

@@ -1,6 +1,6 @@
 cask "atomhop-desktop" do
-  version "0.1.0-alpha.5"
-  sha256 "70216cd5c5ae04ec2fe4751801fd740e8a0f0f087e19f1ee1d0b943c38b5a49a"
+  version "0.1.0-alpha.6"
+  sha256 "6def766af8646a7fa0673eb405252d3d24f33bd82a816fdc5e694ee103bdb29a"
 
   url "https://github.com/AtomHop/atomhop-desktop/releases/download/v#{version}/AtomHop-v#{version}-macos-arm64.zip"
   name "AtomHop"
@@ -9,7 +9,6 @@ cask "atomhop-desktop" do
 
   depends_on arch: :arm64
   depends_on macos: ">= :sonoma"
-  depends_on cask: "proxybridge"
 
   app "AtomHop.app"
 
@@ -17,8 +16,8 @@ cask "atomhop-desktop" do
 
   caveats <<~EOS
     This preview is ad-hoc signed. It has no Apple notarization.
-    If macOS blocks the app, build it locally with the atomhop-local formula.
-    The first app routing session requires macOS approval for ProxyBridge.
+    For a local build, see https://github.com/AtomHop/atomhop-desktop#build-and-test
+    Only selected app routing needs ProxyBridge. Install it from Settings.
     Explicit mode needs no system extension. The app starts stopped.
   EOS
 end
