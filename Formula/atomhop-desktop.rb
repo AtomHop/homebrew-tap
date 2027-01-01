@@ -1,9 +1,9 @@
 class AtomhopDesktop < Formula
   desc "Native macOS menu bar app for managing AI agent proxy routes"
-  homepage "https://github.com/AtomHop/atomhop-desktop"
-  url "https://github.com/AtomHop/atomhop-desktop/archive/refs/tags/v0.1.0-alpha.6.tar.gz"
+  homepage "https://github.com/AtomHop/atomhop"
+  url "https://github.com/AtomHop/atomhop/archive/refs/tags/v0.1.0-alpha.6.tar.gz"
   version "0.1.0-alpha.6"
-  sha256 "e926afe7a41622214a3dab615d17c792a11fb46402bc9b0103e04b37e05a3eaf"
+  sha256 "bcf019800f7703f9da5c7eecc68323a7e302ed7e6cc3ab3c337f6864080f9b42"
   license "MIT"
   revision 1
 
@@ -15,7 +15,7 @@ class AtomhopDesktop < Formula
   end
 
   resource "atomhop-core" do
-    url "https://github.com/AtomHop/atomhop-desktop/releases/download/v0.1.0-alpha.6/atomhop-core-v0.1.0-alpha.6-macos-arm64.tar.gz"
+    url "https://github.com/AtomHop/atomhop/releases/download/v0.1.0-alpha.6/atomhop-core-v0.1.0-alpha.6-macos-arm64.tar.gz"
     sha256 "8d678f6dd45eaf78646d2764934f8aaae2c1631a8aec58aff617d306a3d0ce85"
   end
 

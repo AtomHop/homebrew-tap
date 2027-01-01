@@ -1,6 +1,6 @@
 # AtomHop Desktop for Homebrew
 
-Build and open [AtomHop for Mac](https://github.com/AtomHop/atomhop-desktop) on Apple Silicon with macOS 14 or later. Start with [Homebrew](https://brew.sh/) on your shell path and up-to-date Apple Command Line Tools. Quit any previous copy of AtomHop first.
+Build and open [AtomHop for Mac](https://github.com/AtomHop/atomhop) on Apple Silicon with macOS 14 or later. Start with [Homebrew](https://brew.sh/) on your shell path and up-to-date Apple Command Line Tools. Quit any previous copy of AtomHop first.
 
 ```sh
 brew install atomhop/tap/atomhop-desktop && atomhop-desktop
@@ -14,7 +14,7 @@ Homebrew keeps the app and a short launcher script. The launcher asks macOS to o
 
 Run `atomhop-desktop` or keep AtomHop in the Dock after first launch. The app lives at `$(brew --prefix)/opt/atomhop-desktop/libexec/AtomHop.app`. Homebrew manages the bundle in its own directory and leaves `/Applications` alone. The local build uses an ad hoc signature. Leave macOS security settings enabled.
 
-The proxy starts off. Explicit proxying and WARP work without a separate CLI. Only [routing selected apps](https://github.com/AtomHop/atomhop-desktop#route-selected-apps) needs the official ProxyBridge component and macOS approval. You can request its installer in Settings.
+The proxy starts off. Explicit proxying and WARP work without a separate CLI. Only [routing selected apps](https://github.com/AtomHop/atomhop#route-selected-apps) needs the official ProxyBridge component and macOS approval. You can request its installer in Settings.
 
 ## Upgrade or remove
 

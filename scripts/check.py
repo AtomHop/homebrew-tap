@@ -30,8 +30,8 @@ assert not list(Path("Casks").rglob("*.rb"))
 recipe = formulae[0].read_text()
 (version,) = re.findall(r'^  version "(\d+\.\d+\.\d+-alpha\.\d+)"$', recipe, re.MULTILINE)
 desktop, engine = re.findall(r'^ +url "([^"]+)"$', recipe, re.MULTILINE)
-assert desktop == f"https://github.com/AtomHop/atomhop-desktop/archive/refs/tags/v{version}.tar.gz"
-assert engine == (f"https://github.com/AtomHop/atomhop-desktop/releases/download/v{version}/"
+assert desktop == f"https://github.com/AtomHop/atomhop/archive/refs/tags/v{version}.tar.gz"
+assert engine == (f"https://github.com/AtomHop/atomhop/releases/download/v{version}/"
                   f"atomhop-core-v{version}-macos-arm64.tar.gz")
 digests = re.findall(r'^ +sha256 "([0-9a-f]{64})"$', recipe, re.MULTILINE)
 assert len(digests) == len(set(digests)) == 2
