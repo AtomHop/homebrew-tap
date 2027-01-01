@@ -38,8 +38,8 @@ jobs:
           test ! -e /Applications/AtomHop.app
           test ! -e /Applications/ProxyBridge.app
           test ! -e "$HOME/Library/Application Support/AtomHop"
-          test ! -e "$(brew --prefix)/opt/atomhop-desktop"
-          if command -v atomhop-desktop || command -v atomhop; then exit 1; fi
+          test ! -e "$(brew --prefix)/opt/atomhop"
+          if command -v atomhop || command -v atomhop-desktop; then exit 1; fi
           if brew tap | grep -Fxq atomhop/tap; then exit 1; fi
           brew list --formula | sort > "$RUNNER_TEMP/before"
           scutil --proxy > "$RUNNER_TEMP/proxy.before"
@@ -47,32 +47,38 @@ jobs:
         if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
         run: brew tap atomhop/tap "$GITHUB_WORKSPACE"
       - name: Install and launch with the published command
-        run: brew install atomhop/tap/atomhop-desktop && atomhop-desktop
+        run: brew install atomhop/tap/atomhop && atomhop
       - name: Verify the installed main window, relaunch and single executable
         timeout-minutes: 3
         run: |
           set -euo pipefail
           prefix="$(brew --prefix)"
-          app="$prefix/opt/atomhop-desktop/libexec/AtomHop.app"
+          app="$prefix/opt/atomhop/libexec/AtomHop.app"
           "$RUNNER_TEMP/window" "$app"
           test "$(git -C "$(brew --repo atomhop/tap)" rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(command -v atomhop-desktop)" = "$prefix/bin/atomhop-desktop"
-          atomhop-desktop
+          test "$(command -v atomhop)" = "$prefix/bin/atomhop"
+          atomhop
           "$RUNNER_TEMP/window" "$app"
-          keg="$(cd "$prefix/opt/atomhop-desktop" && pwd -P)"
+          keg="$(cd "$prefix/opt/atomhop" && pwd -P)"
           exe="$keg/libexec/AtomHop.app/Contents/MacOS/AtomHop"
           test "$(find "$keg/libexec" -type f -perm -100)" = "$exe"
-          test -z "$(find "$keg" \( -name '*.a' -o -name '*.dylib' -o -name '*.h' -o -name '*.o' -o -name 'atomhop' \) -print)"
-          file "$exe" "$keg/bin/atomhop-desktop"
+          test -z "$(find "$keg" \( -name '*.a' -o -name '*.dylib' -o -name '*.h' -o -name '*.o' \) -print)"
+          test "$(find "$keg/bin" -type f)" = "$keg/bin/atomhop"
+          test "$(head -n 1 "$keg/bin/atomhop")" = '#!/bin/sh'
+          file "$exe" "$keg/bin/atomhop"
           otool -L "$exe" | awk 'NR > 1 && $1 !~ /^\/(usr\/lib|System\/Library)\// {print; bad=1} END {exit bad}'
           echo "Only Apple system libraries are dynamically linked"
-          if command -v atomhop; then exit 1; fi
+          if command -v atomhop-desktop; then exit 1; fi
+          result=0
+          atomhop status 2>"$RUNNER_TEMP/usage" || result=$?
+          test "$result" = 64
+          grep -F 'standalone CLI' "$RUNNER_TEMP/usage"
           brew list --formula | sort > "$RUNNER_TEMP/after"
           comm -13 "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" | tee "$RUNNER_TEMP/added"
-          test "$(cat "$RUNNER_TEMP/added")" = atomhop-desktop
+          test "$(cat "$RUNNER_TEMP/added")" = atomhop
           scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
       - name: Check the local signature, version and notices
-        run: brew test atomhop/tap/atomhop-desktop
+        run: brew test atomhop/tap/atomhop
       - name: Exercise the published engine in the guarded loopback suite
         env:
           DESKTOP_URL: ${{ steps.pins.outputs.source_url }}
@@ -93,7 +99,7 @@ jobs:
           mkdir desktop
           tar xzf source.tar.gz --strip-components 1 -C desktop
           tar xzf core.tar.gz
-          app="$(brew --prefix)/opt/atomhop-desktop/libexec/AtomHop.app"
+          app="$(brew --prefix)/opt/atomhop/libexec/AtomHop.app"
           bash desktop/Scripts/test.sh "$app" "$RUNNER_TEMP/core"
       - name: Remove the app and launcher and check the system proxy
         if: always() && steps.pins.outcome == 'success'
@@ -101,14 +107,26 @@ jobs:
         run: |
           set -euo pipefail
           prefix="$(brew --prefix)"
-          if [[ -d "$prefix/opt/atomhop-desktop" ]]; then
-            keg="$(cd "$prefix/opt/atomhop-desktop" && pwd -P)"
-            brew uninstall --formula atomhop/tap/atomhop-desktop
+          if [[ -d "$prefix/opt/atomhop" ]]; then
+            keg="$(cd "$prefix/opt/atomhop" && pwd -P)"
+            brew uninstall --formula atomhop/tap/atomhop
             test ! -e "$keg"
           fi
-          test ! -L "$prefix/opt/atomhop-desktop"
-          test ! -L "$prefix/bin/atomhop-desktop"
-          test ! -e "$prefix/bin/atomhop-desktop"
+          test ! -L "$prefix/opt/atomhop"
+          test ! -L "$prefix/bin/atomhop"
+          test ! -e "$prefix/bin/atomhop"
           if brew tap | grep -Fxq atomhop/tap; then brew untap atomhop/tap; fi
           test ! -e /Applications/ProxyBridge.app
           scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
+  migration:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Upgrade the previous formula and protect an existing command
+        run: bash scripts/test-migration.sh

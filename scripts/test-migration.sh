@@ -1,0 +1,72 @@
+#!/bin/bash
+# Exercise an actual old keg on a disposable GitHub Mac without changing a public tag.
+set -euo pipefail
+test "$RUNNER_ENVIRONMENT" = github-hosted
+test "$GITHUB_ACTIONS" = true
+test "$(uname -m)" = arm64
+test "$PWD" = "$GITHUB_WORKSPACE"
+prefix="$(brew --prefix)"
+if command -v atomhop || command -v atomhop-desktop; then exit 1; fi
+if brew tap | grep -Fxq atomhop/tap; then exit 1; fi
+test ! -e "$prefix/opt/atomhop-desktop"
+test ! -e "$prefix/opt/atomhop"
+test ! -e "$HOME/Library/Application Support/AtomHop"
+scutil --proxy > "$RUNNER_TEMP/proxy.before"
+xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library scripts/window.swift -o "$RUNNER_TEMP/window"
+
+fixture="$RUNNER_TEMP/legacy"
+mkdir -p "$fixture/Formula"
+old="$fixture/Formula/atomhop-desktop.rb"
+git show 6fb9bc16b41a26c54f3db961950b4c5241bba8c7:Formula/atomhop-desktop.rb > "$old"
+# GitHub changed the archive's root directory when the repository name changed case.
+# Keep the original release, recipe, launcher and revision. Re-pin only its source archive.
+sed -i '' -e 's|/AtomHop/atomhop/|/AtomHop/AtomHop/|g' \
+  -e 's/bcf019800f7703f9da5c7eecc68323a7e302ed7e6cc3ab3c337f6864080f9b42/770a18bfafdbf982d2131f0ea673a134e264646f1d234230b164fe2449f66d47/' "$old"
+
+commit_fixture() {
+  git -C "$fixture" add --all
+  git -C "$fixture" -c user.name=atomhop -c user.email=dev@atomhop.io commit -m "$1"
+}
+git -C "$fixture" init --initial-branch=main
+commit_fixture "Previous desktop formula"
+brew tap atomhop/tap "$fixture"
+brew install atomhop/tap/atomhop-desktop
+test "$(command -v atomhop-desktop)" = "$prefix/bin/atomhop-desktop"
+test -x "$prefix/opt/atomhop-desktop/libexec/AtomHop.app/Contents/MacOS/AtomHop"
+test ! -e "$prefix/bin/atomhop"
+
+mv "$old" "$RUNNER_TEMP/before.rb"
+cp Formula/atomhop.rb "$fixture/Formula/"
+cp formula_renames.json "$fixture/"
+commit_fixture "Current desktop formula"
+git -C "$(brew --repo atomhop/tap)" pull --ff-only
+brew migrate --formula atomhop/tap/atomhop
+brew upgrade --formula atomhop/tap/atomhop
+test "$(command -v atomhop)" = "$prefix/bin/atomhop"
+test ! -e "$prefix/bin/atomhop-desktop"
+test ! -L "$prefix/bin/atomhop-desktop"
+atomhop
+"$RUNNER_TEMP/window" "$prefix/opt/atomhop/libexec/AtomHop.app"
+brew test atomhop/tap/atomhop
+
+# A standalone CLI already on disk must survive a link conflict byte for byte.
+brew unlink atomhop/tap/atomhop
+target="$prefix/bin/atomhop"
+test ! -e "$target"
+test ! -L "$target"
+printf '#!/bin/sh\necho standalone\n' > "$RUNNER_TEMP/standalone"
+(set -C; cat "$RUNNER_TEMP/standalone" > "$target")
+chmod 755 "$target"
+if brew link atomhop/tap/atomhop; then exit 1; fi
+test ! -L "$target"
+cmp "$RUNNER_TEMP/standalone" "$target"
+test "$("$target")" = standalone
+mv "$target" "$RUNNER_TEMP/preserved"
+brew link atomhop/tap/atomhop
+test -L "$target"
+brew uninstall --formula atomhop/tap/atomhop
+test ! -L "$target"
+test ! -e "$target"
+brew untap atomhop/tap
+scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
+echo "Verified formula migration, launcher, command conflict and removal"

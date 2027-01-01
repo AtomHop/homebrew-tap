@@ -18,7 +18,7 @@ import AppKit
     else { exit(2) }
     let app = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
     let executable = app.appendingPathComponent("Contents/MacOS/AtomHop")
-    guard app.path.contains("/Cellar/atomhop-desktop/"), app.path.hasSuffix("/libexec/AtomHop.app"),
+    guard app.path.contains("/Cellar/atomhop/"), app.path.hasSuffix("/libexec/AtomHop.app"),
       FileManager.default.isExecutableFile(atPath: executable.path)
     else { print("Unexpected installation path", app.path); exit(2) }
 

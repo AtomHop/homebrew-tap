@@ -1,5 +1,6 @@
 """Check repository copy, the single desktop formula and both release inputs."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -25,13 +26,17 @@ if failures:
 print("No untranslated copy or localized links found.")
 
 formulae = sorted(Path("Formula").rglob("*.rb"))
-assert formulae == [Path("Formula/atomhop-desktop.rb")]
+assert formulae == [Path("Formula/atomhop.rb")]
+assert json.loads(Path("formula_renames.json").read_text()) == {"atomhop-desktop": "atomhop"}
 assert not list(Path("Casks").rglob("*.rb"))
 recipe = formulae[0].read_text()
+assert recipe.startswith("class Atomhop < Formula")
+assert 'homepage "https://github.com/AtomHop/AtomHop"' in recipe
+assert re.findall(r'\(bin/"([^"]+)"\)\.write', recipe) == ["atomhop"]
 (version,) = re.findall(r'^  version "(\d+\.\d+\.\d+-alpha\.\d+)"$', recipe, re.MULTILINE)
 desktop, engine = re.findall(r'^ +url "([^"]+)"$', recipe, re.MULTILINE)
-assert desktop == f"https://github.com/AtomHop/atomhop/archive/refs/tags/v{version}.tar.gz"
-assert engine == (f"https://github.com/AtomHop/atomhop/releases/download/v{version}/"
+assert desktop == f"https://github.com/AtomHop/AtomHop/archive/refs/tags/v{version}.tar.gz"
+assert engine == (f"https://github.com/AtomHop/AtomHop/releases/download/v{version}/"
                   f"atomhop-core-v{version}-macos-arm64.tar.gz")
 digests = re.findall(r'^ +sha256 "([0-9a-f]{64})"$', recipe, re.MULTILINE)
 assert len(digests) == len(set(digests)) == 2
@@ -42,7 +47,7 @@ assert 'resource("atomhop-core").stage buildpath/"core"' in recipe
 assert 'system "/bin/bash", "Scripts/build.sh", buildpath/"core", buildpath/"dist"' in recipe
 assert 'libexec.install "dist/AtomHop.app"' in recipe
 assert 'exec /usr/bin/open "#{opt_libexec}/AtomHop.app"' in recipe
-command = "brew install atomhop/tap/atomhop-desktop && atomhop-desktop"
+command = "brew install atomhop/tap/atomhop && atomhop"
 readme = Path("README.md").read_text()
 workflow = Path(".github/workflows/test.yml").read_text()
 assert re.findall(r"^brew install .+$", readme, re.MULTILINE) == [command]
