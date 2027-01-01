@@ -1,8 +1,10 @@
-"""Check repository copy, the single desktop formula and both source pins."""
+"""Check repository copy, the single desktop formula and both release inputs."""
 
+import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 # Keep Unicode support in the product. This check only reads tracked source.
 untranslated = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
@@ -29,12 +31,15 @@ recipe = formulae[0].read_text()
 (version,) = re.findall(r'^  version "(\d+\.\d+\.\d+-alpha\.\d+)"$', recipe, re.MULTILINE)
 desktop, engine = re.findall(r'^ +url "([^"]+)"$', recipe, re.MULTILINE)
 assert desktop == f"https://github.com/AtomHop/atomhop-desktop/archive/refs/tags/v{version}.tar.gz"
-assert re.fullmatch(r"https://github\.com/AtomHop/atomhop-cli/archive/[0-9a-f]{64}\.tar\.gz", engine)
+assert engine == (f"https://github.com/AtomHop/atomhop-desktop/releases/download/v{version}/"
+                  f"atomhop-core-v{version}-macos-arm64.tar.gz")
 digests = re.findall(r'^ +sha256 "([0-9a-f]{64})"$', recipe, re.MULTILINE)
 assert len(digests) == len(set(digests)) == 2
 assert 'depends_on arch: :arm64' in recipe and 'depends_on macos: :sonoma' in recipe
-assert 'depends_on "rust" => :build' in recipe
-assert '"engine/scripts/build-core.sh"' in recipe and '"Scripts/build.sh"' in recipe
+for tool in ("rust", "cargo", "llvm", "rustup", "build-core.sh", "fetch-core.sh", "atomhop-cli"):
+    assert tool not in recipe.lower(), tool
+assert 'resource("atomhop-core").stage buildpath/"core"' in recipe
+assert 'system "/bin/bash", "Scripts/build.sh", buildpath/"core", buildpath/"dist"' in recipe
 assert 'libexec.install "dist/AtomHop.app"' in recipe
 assert 'exec /usr/bin/open "#{opt_libexec}/AtomHop.app"' in recipe
 command = "brew install atomhop/tap/atomhop-desktop && atomhop-desktop"
@@ -45,4 +50,12 @@ assert set(re.findall(r"\d+\.\d+\.\d+-alpha\.\d+", readme)) == {version}
 assert re.findall(r"^ +run: (brew install .+)$", workflow, re.MULTILINE) == [command]
 for forbidden in ["--no-quarantine", "HOMEBREW_NO_QUARANTINE", "xattr ", "spctl --", "sudo "]:
     assert forbidden not in recipe + workflow + readme
-print("Verified one source formula, both SHA-256 pins and the published command for", version)
+print("Verified the Swift source, prebuilt core pins and install command for", version)
+
+# Give the integration test the same validated inputs that Homebrew downloads.
+if sys.argv[1:] == ["--github-output"]:
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+        print("source_url=" + desktop, file=output)
+        print("source_digest=" + digests[0], file=output)
+        print("core_url=" + engine, file=output)
+        print("core_digest=" + digests[1], file=output)

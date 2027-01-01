@@ -6,7 +6,9 @@ Build and open [AtomHop for Mac](https://github.com/AtomHop/atomhop-desktop) on 
 brew install atomhop/tap/atomhop-desktop && atomhop-desktop
 ```
 
-Homebrew verifies both source archives for **0.1.0-alpha.6** and supplies the Rust compiler. The first build downloads the dependencies pinned by Cargo and can take several minutes. Swift links the engine into one app executable. The launcher asks macOS to open the local build and exits. You can close Terminal.
+Homebrew checks the SHA-256 hashes of the Swift source and precompiled Rust library for **0.1.0-alpha.6**. The Apple Command Line Tools compile the Swift interface and link the engine into one app executable. You can install without Rust, Cargo or the full Xcode app. If your Mac lacks the tools, run `xcode-select --install` once and finish the Apple installer.
+
+Homebrew keeps the app and a short launcher script. The launcher asks macOS to open AtomHop and exits. You can close Terminal. The static library is only used at build time.
 
 ## Open it again
 
@@ -22,4 +24,4 @@ Quit AtomHop before updating or removing it. To update, run `brew update` follow
 
 ## Verification
 
-[The Homebrew workflow](https://github.com/AtomHop/homebrew-tap/actions/workflows/test.yml) runs the command above on fresh Apple Silicon Macs. It checks the exact app path and visible main window, requests a normal quit, launches it again and verifies the signature, version and uninstall.
+[The Homebrew workflow](https://github.com/AtomHop/homebrew-tap/actions/workflows/test.yml) runs the command above on fresh Apple Silicon Macs. It verifies the installed app path, visible main window, normal quit, relaunch, signature and single executable. It also checks the installed dependencies, tests the same engine with loopback traffic and confirms a clean uninstall without changing system proxy settings.
