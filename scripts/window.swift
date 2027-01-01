@@ -1,6 +1,6 @@
 import AppKit
 
-// Observe only the unmodified app opened by the installed launcher on a disposable Mac.
+// Observe only the expected bundle on a disposable Mac. No app test hooks or UI clicks.
 @main enum InstalledWindow {
   @MainActor static func wait(seconds: TimeInterval, until ready: () -> Bool) -> Bool {
     let deadline = ProcessInfo.processInfo.systemUptime + seconds
@@ -18,12 +18,25 @@ import AppKit
     else { exit(2) }
     let app = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
     let executable = app.appendingPathComponent("Contents/MacOS/AtomHop")
-    guard app.path.contains("/Cellar/atomhop-desktop/"), app.path.hasSuffix("/libexec/AtomHop.app"),
+    let fromCask = env["ATOMHOP_CASK_TEST"] == "1"
+    let formula = app.path.contains("/Cellar/atomhop-desktop/") && app.path.hasSuffix("/libexec/AtomHop.app")
+    guard (fromCask ? app.path == "/Applications/AtomHop.app" : formula),
       FileManager.default.isExecutableFile(atPath: executable.path)
     else { print("Unexpected installation path", app.path); exit(2) }
 
     var owned: NSRunningApplication?
+    var dialogs = Set<String>()
     let visible = wait(seconds: 30) {
+      if fromCask, let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID)
+        as? [[String: Any]] {
+        for item in windows {
+          if let name = item[kCGWindowOwnerName as String] as? String,
+            ["CoreServicesUIAgent", "SecurityAgent", "XProtect", "UserNotificationCenter"].contains(name),
+            dialogs.insert(name).inserted {
+            print("Observed a system UI window owned by", name)
+          }
+        }
+      }
       let instances = NSRunningApplication.runningApplications(
         withBundleIdentifier: "io.atomhop.desktop")
       guard instances.count == 1, let instance = instances.first,
@@ -48,7 +61,8 @@ import AppKit
       return false
     }
     guard let instance = owned else {
-      print("Launch Services did not open the installed application", app.path)
+      let count = NSRunningApplication.runningApplications(withBundleIdentifier: "io.atomhop.desktop").count
+      print("No matching running application at", app.path, "bundle ID matches:", count)
       exit(1)
     }
     guard instance.terminate(), wait(seconds: 15, until: { instance.isTerminated }) else {

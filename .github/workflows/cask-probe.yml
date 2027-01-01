@@ -1,0 +1,80 @@
+name: Cask first launch study
+on:
+  push:
+    branches: ["test/cask-adhoc-macos-46eca9d"]
+permissions:
+  contents: read
+jobs:
+  launch:
+    name: ${{ matrix.image }} / ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-15, macos-26]
+        variant: [prebuilt, local-adhoc]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 9
+    env:
+      HOMEBREW_NO_ANALYTICS: "1"
+      ATOMHOP_CASK_TEST: "1"
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify an empty hosted Mac and stage the historical Cask
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -m)" = arm64
+          test "$(id -u)" != 0
+          test ! -e /Applications/AtomHop.app
+          test ! -L /Applications/AtomHop.app
+          test ! -e /Applications/ProxyBridge.app
+          test ! -e "$HOME/Library/Application Support/AtomHop"
+          test ! -e "$(brew --prefix)/opt/atomhop-desktop"
+          if brew tap | grep -Fxq atomhop/tap; then exit 1; fi
+          sw_vers -productVersion
+          brew --version
+          /usr/sbin/spctl --status
+          /usr/bin/csrutil status
+          scutil --proxy > "$RUNNER_TEMP/proxy.before"
+          xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library scripts/window.swift -o "$RUNNER_TEMP/window"
+          tap="$RUNNER_TEMP/cask-fixture"
+          git init --quiet --initial-branch=main "$tap"
+          mkdir "$tap/Casks"
+          git show 805b64c80640f464e9a86c9d90a2de11d5e9a6c1:Casks/atomhop-desktop.rb > "$tap/Casks/atomhop-desktop.rb"
+          if [[ "$VARIANT" == local-adhoc ]]; then
+            python3 -I scripts/prepare-cask.py "$tap/Casks/atomhop-desktop.rb"
+          fi
+          git -C "$tap" add Casks/atomhop-desktop.rb
+          git -C "$tap" -c user.name=atomhop -c user.email=dev@atomhop.io commit -qm "Stage the test cask"
+          brew tap atomhop/tap "$tap"
+          cmp "$tap/Casks/atomhop-desktop.rb" "$(brew --repo atomhop/tap)/Casks/atomhop-desktop.rb"
+      - name: Install the pinned GitHub release using normal Cask settings
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          brew install --cask atomhop/tap/atomhop-desktop 2>&1 | tee "$RUNNER_TEMP/install.log"
+          test -d /Applications/AtomHop.app
+          if [[ "$VARIANT" == local-adhoc ]]; then
+            grep -F 'Local ad hoc signing completed' "$RUNNER_TEMP/install.log"
+          fi
+      - name: Request a normal first launch and collect the distribution checks
+        timeout-minutes: 3
+        run: python3 -I scripts/check-cask.py
+      - name: Remove the test installation and compare the system proxy
+        if: always()
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          if [[ -f "$RUNNER_TEMP/install.log" && -d /Applications/AtomHop.app ]]; then
+            brew uninstall --cask atomhop/tap/atomhop-desktop
+            test ! -e /Applications/AtomHop.app
+          fi
+          scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
+          test ! -e /Applications/ProxyBridge.app
+      - name: Require verified first launch and accepted distribution policy
+        run: test "$(cat "$RUNNER_TEMP/outcome")" = accepted
