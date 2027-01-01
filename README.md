@@ -26,7 +26,11 @@ Routing starts off. Import servers from YAML and add at least one to System Rout
 
 ## Upgrade or remove
 
-Quit AtomHop before updating or removing it. To update, run `brew update` followed by `brew upgrade --formula atomhop/tap/atomhop`. To remove the app, its launcher and any older revisions after an upgrade, run `brew cleanup atomhop/tap/atomhop && brew uninstall --formula atomhop/tap/atomhop`. Your profile, WARP identity and any independent ProxyBridge installation remain in place.
+**Already using the `atomhop` Mac app formula?** Quit AtomHop, then update and reopen it in one step.
+
+```sh
+brew update && brew upgrade --formula atomhop/tap/atomhop && atomhop
+```
 
 **Upgrading from the `atomhop-desktop` formula?** Quit the app first. Homebrew tracks permission by formula name. Review the [renamed formula](Formula/atomhop.rb), then trust only that formula and upgrade.
 
@@ -38,6 +42,14 @@ brew update && brew trust --formula atomhop/tap/atomhop && \
 
 **Migrating from the previous cask?** Quit the old app and remove the cask with `brew uninstall --cask atomhop-desktop` before running the installation line above. Avoid running two desktop copies against the same profile.
 
+**Removing the app?** Quit AtomHop, then run the following command to remove the app, launcher and older revisions. Your profile, WARP identity and any separate ProxyBridge installation stay in place.
+
+```sh
+brew cleanup atomhop/tap/atomhop && brew uninstall --formula atomhop/tap/atomhop
+```
+
 ## Verification
 
-[The Homebrew workflow](https://github.com/AtomHop/homebrew-tap/actions/workflows/test.yml) runs the command above on fresh Apple Silicon Macs. It verifies the installed app path, visible main window, normal quit, relaunch, signature and single executable. It also checks the installed dependencies, tests the same engine with loopback traffic and confirms a clean uninstall without changing system proxy settings.
+[The Homebrew workflow](https://github.com/AtomHop/homebrew-tap/actions/workflows/test.yml) runs the install and launch command on fresh Apple Silicon Macs. It verifies the installed app path, visible main window, normal quit, relaunch, signature and single executable. It also checks the installed dependencies, tests the same engine with loopback traffic and confirms a clean uninstall without changing system proxy settings.
+
+Two more jobs upgrade an existing Mac app. One starts with `atomhop`, the other with the older `atomhop-desktop` formula. Both open the upgraded app and check that a conflicting standalone CLI remains intact.
