@@ -1,4 +1,4 @@
-"""Check repository copy, the single desktop cask and its release pin."""
+"""Check repository copy, the single desktop formula and both source pins."""
 
 from pathlib import Path
 import re
@@ -22,18 +22,27 @@ if failures:
     raise SystemExit("Use English throughout the repository. Check " + ", ".join(failures))
 print("No untranslated copy or localized links found.")
 
-casks = sorted(Path("Casks").rglob("*.rb"))
-assert casks == [Path("Casks/atomhop-desktop.rb")]
-assert not list(Path("Formula").rglob("*.rb"))
-cask = casks[0].read_text()
-(version,) = re.findall(r'^  version "(\d+\.\d+\.\d+-alpha\.\d+)"$', cask, re.MULTILINE)
-(digest,) = re.findall(r'^  sha256 "([0-9a-f]{64})"$', cask, re.MULTILINE)
-assert 'url "https://github.com/AtomHop/atomhop-desktop/releases/download/v#{version}/AtomHop-v#{version}-macos-arm64.zip"' in cask
-assert 'depends_on arch: :arm64' in cask and 'depends_on macos: ">= :sonoma"' in cask
-assert 'depends_on cask:' not in cask and 'depends_on formula:' not in cask
-assert re.findall(r'^  app "([^"]+)"$', cask, re.MULTILINE) == ["AtomHop.app"]
+formulae = sorted(Path("Formula").rglob("*.rb"))
+assert formulae == [Path("Formula/atomhop-desktop.rb")]
+assert not list(Path("Casks").rglob("*.rb"))
+recipe = formulae[0].read_text()
+(version,) = re.findall(r'^  version "(\d+\.\d+\.\d+-alpha\.\d+)"$', recipe, re.MULTILINE)
+desktop, engine = re.findall(r'^ +url "([^"]+)"$', recipe, re.MULTILINE)
+assert desktop == f"https://github.com/AtomHop/atomhop-desktop/archive/refs/tags/v{version}.tar.gz"
+assert re.fullmatch(r"https://github\.com/AtomHop/atomhop-cli/archive/[0-9a-f]{64}\.tar\.gz", engine)
+digests = re.findall(r'^ +sha256 "([0-9a-f]{64})"$', recipe, re.MULTILINE)
+assert len(digests) == len(set(digests)) == 2
+assert 'depends_on arch: :arm64' in recipe and 'depends_on macos: :sonoma' in recipe
+assert 'depends_on "rust" => :build' in recipe
+assert '"engine/scripts/build-core.sh"' in recipe and '"Scripts/build.sh"' in recipe
+assert 'libexec.install "dist/AtomHop.app"' in recipe
+assert 'exec /usr/bin/open "#{opt_libexec}/AtomHop.app"' in recipe
+command = "brew install atomhop/tap/atomhop-desktop && atomhop-desktop"
 readme = Path("README.md").read_text()
+workflow = Path(".github/workflows/test.yml").read_text()
+assert re.findall(r"^brew install .+$", readme, re.MULTILINE) == [command]
 assert set(re.findall(r"\d+\.\d+\.\d+-alpha\.\d+", readme)) == {version}
-assert re.findall(r"^brew install (.+)$", readme, re.MULTILINE) == ["--cask atomhop/tap/atomhop-desktop"]
-assert "https://github.com/AtomHop/atomhop-cli/releases/tag/v" + version in readme
-print("Verified one native desktop cask", version, digest)
+assert re.findall(r"^ +run: (brew install .+)$", workflow, re.MULTILINE) == [command]
+for forbidden in ["--no-quarantine", "HOMEBREW_NO_QUARANTINE", "xattr ", "spctl --", "sudo "]:
+    assert forbidden not in recipe + workflow + readme
+print("Verified one source formula, both SHA-256 pins and the published command for", version)

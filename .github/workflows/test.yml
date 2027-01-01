@@ -8,37 +8,63 @@ on:
 permissions:
   contents: read
 env:
-  HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_ANALYTICS: "1"
-  HOMEBREW_NO_INSTALL_CLEANUP: "1"
-  HOMEBREW_NO_ENV_HINTS: "1"
 jobs:
-  tap:
-    runs-on: macos-26
-    timeout-minutes: 15
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-15, macos-26]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check the only supported cask and release pin
-        run: python3 -I scripts/check.py
-      - name: Install the exact cask and check the application bundle
+      - name: Check the single formula and prepare the window observer
         run: |
           set -euo pipefail
+          python3 -I scripts/check.py
+          test "$(uname -m)" = arm64
+          sw_vers -productVersion
           brew --version
-          brew tap atomhop/tap "$GITHUB_WORKSPACE"
-          test "$(git -C "$(brew --repo atomhop/tap)" rev-parse HEAD)" = "$(git rev-parse HEAD)"
-          apps="$RUNNER_TEMP/Apps"
-          mkdir "$apps"
-          brew install --cask --appdir="$apps" atomhop/tap/atomhop-desktop
-          app="$apps/AtomHop.app"
-          codesign --verify --deep --strict "$app"
+          xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library scripts/window.swift -o "$RUNNER_TEMP/window"
+          test ! -e /Applications/AtomHop.app
+          test ! -e /Applications/ProxyBridge.app
+          test ! -e "$HOME/Library/Application Support/AtomHop"
+          test ! -e "$(brew --prefix)/opt/atomhop-desktop"
+          if command -v atomhop-desktop; then exit 1; fi
+          if command -v atomhop; then exit 1; fi
+          if brew tap | grep -Fxq atomhop/tap; then exit 1; fi
+          scutil --proxy > "$RUNNER_TEMP/proxy.before"
+      - name: Use the proposed formula for unmerged changes only
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        run: brew tap atomhop/tap "$GITHUB_WORKSPACE"
+      - name: Install from source and launch with the published command
+        run: brew install atomhop/tap/atomhop-desktop && atomhop-desktop
+      - name: Verify the installed main window and a second launch
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          app="$(brew --prefix)/opt/atomhop-desktop/libexec/AtomHop.app"
+          "$RUNNER_TEMP/window" "$app"
+          test "$(git -C "$(brew --repo atomhop/tap)" rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(command -v atomhop-desktop)" = "$(brew --prefix)/bin/atomhop-desktop"
           test "$(find "$app" -type f -perm -100)" = "$app/Contents/MacOS/AtomHop"
-          test ! -e "$app/Contents/Helpers"
-          test ! -e "$app/Contents/Library/SystemExtensions"
-          test -f "$app/Contents/Resources/Core/THIRD-PARTY.md"
-          version="$(/usr/bin/plutil -extract AtomHopRelease raw -o - "$app/Contents/Info.plist")"
-          grep -Fx "  version \"$version\"" Casks/atomhop-desktop.rb
-          brew uninstall --cask atomhop/tap/atomhop-desktop
-          test ! -e "$app"
+          atomhop-desktop
+          "$RUNNER_TEMP/window" "$app"
+          test ! -e /Applications/ProxyBridge.app
+          if command -v atomhop; then exit 1; fi
+          scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
+      - name: Verify signature and version, then remove the app and launcher
+        run: |
+          set -euo pipefail
+          brew test atomhop/tap/atomhop-desktop
+          prefix="$(brew --prefix)"
+          keg="$(cd "$prefix/opt/atomhop-desktop" && pwd -P)"
+          brew uninstall --formula atomhop/tap/atomhop-desktop
+          test ! -e "$keg"
+          test ! -L "$prefix/opt/atomhop-desktop"
+          test ! -L "$prefix/bin/atomhop-desktop"
+          test ! -e "$prefix/bin/atomhop-desktop"
           brew untap atomhop/tap

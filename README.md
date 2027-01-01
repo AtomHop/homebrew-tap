@@ -1,28 +1,25 @@
 # AtomHop Desktop for Homebrew
 
-Install [AtomHop for Mac](https://github.com/AtomHop/atomhop-desktop) on Apple Silicon with macOS 14 or later. This tap contains a single cask for the **0.1.0-alpha.6** preview.
+Build and open [AtomHop for Mac](https://github.com/AtomHop/atomhop-desktop) on Apple Silicon with macOS 14 or later. Start with [Homebrew](https://brew.sh/) on your shell path and up-to-date Apple Command Line Tools. Quit any previous copy of AtomHop first.
 
 ```sh
-brew install --cask atomhop/tap/atomhop-desktop
+brew install atomhop/tap/atomhop-desktop && atomhop-desktop
 ```
 
-Homebrew verifies the checksum of the [prebuilt ZIP](https://github.com/AtomHop/atomhop-desktop/releases/tag/v0.1.0-alpha.6) and installs `AtomHop.app`. The app starts with the proxy off. The Rust engine runs in the app process. You can use the explicit proxy and WARP without a separate CLI. Only [routing selected apps](https://github.com/AtomHop/atomhop-desktop#route-selected-apps) needs the official ProxyBridge installation and macOS approval. You can request its installer from Settings.
+Homebrew verifies both source archives for **0.1.0-alpha.6** and supplies the Rust compiler. The first build downloads the dependencies pinned by Cargo and can take several minutes. Swift links the engine into one app executable. The launcher asks macOS to open the local build and exits. You can close Terminal.
 
-**Signing limitation.** This preview has an ad hoc signature and lacks Apple notarization. macOS may block launch after installation. Keep Gatekeeper enabled. See [local build instructions](https://github.com/AtomHop/atomhop-desktop#build-and-test) for a source build on your Mac.
+## Open it again
 
-## Update or remove
+Run `atomhop-desktop` or keep AtomHop in the Dock after first launch. The app lives at `$(brew --prefix)/opt/atomhop-desktop/libexec/AtomHop.app`. Homebrew manages the bundle in its own directory and leaves `/Applications` alone. The local build uses an ad hoc signature. Leave macOS security settings enabled.
 
-Quit the app first. To update, run the following commands.
+The proxy starts off. Explicit proxying and WARP work without a separate CLI. Only [routing selected apps](https://github.com/AtomHop/atomhop-desktop#route-selected-apps) needs the official ProxyBridge component and macOS approval. You can request its installer in Settings.
 
-```sh
-brew update
-brew upgrade --cask atomhop/tap/atomhop-desktop
-```
+## Upgrade or remove
 
-To remove the app, run `brew uninstall --cask atomhop/tap/atomhop-desktop`. Your profile, WARP identity and any separate ProxyBridge installation remain in place.
+Quit AtomHop before updating or removing it. To update, run `brew update` followed by `brew upgrade --formula atomhop/tap/atomhop-desktop`. To remove the app and its launcher, run `brew uninstall --formula atomhop/tap/atomhop-desktop`. Your profile, WARP identity and any independent ProxyBridge installation remain in place.
 
-If you used a previous formula, quit it before switching. The new cask leaves existing command-line installations alone. Avoid running two copies of the desktop app against the same profile.
+**Migrating from the previous cask?** Quit the old app and remove the cask with `brew uninstall --cask atomhop-desktop` before running the installation line above. Avoid running two desktop copies against the same profile.
 
-## Looking for the command line?
+## Verification
 
-Get the standalone [AtomHop CLI archives](https://github.com/AtomHop/atomhop-cli/releases/tag/v0.1.0-alpha.6) for Linux x86-64 or Apple Silicon. Linux uses embedded eBPF on cgroup v2 for UID and cgroup selection and has no ProxyBridge dependency.
+[The Homebrew workflow](https://github.com/AtomHop/homebrew-tap/actions/workflows/test.yml) runs the command above on fresh Apple Silicon Macs. It checks the exact app path and visible main window, requests a normal quit, launches it again and verifies the signature, version and uninstall.
