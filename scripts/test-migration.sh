@@ -40,6 +40,8 @@ cp Formula/atomhop.rb "$fixture/Formula/"
 cp formula_renames.json "$fixture/"
 commit_fixture "Current desktop formula"
 git -C "$(brew --repo atomhop/tap)" pull --ff-only
+# The old formula's trust entry does not cover a renamed formula.
+brew trust --formula atomhop/tap/atomhop
 brew migrate --formula atomhop/tap/atomhop
 brew upgrade --formula atomhop/tap/atomhop
 test "$(command -v atomhop)" = "$prefix/bin/atomhop"

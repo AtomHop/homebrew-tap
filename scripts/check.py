@@ -53,8 +53,12 @@ workflow = Path(".github/workflows/test.yml").read_text()
 assert re.findall(r"^brew install .+$", readme, re.MULTILINE) == [command]
 assert set(re.findall(r"\d+\.\d+\.\d+-alpha\.\d+", readme)) == {version}
 assert re.findall(r"^ +run: (brew install .+)$", workflow, re.MULTILINE) == [command]
+migration = Path("scripts/test-migration.sh").read_text()
+steps = ["brew " + action + " --formula atomhop/tap/atomhop" for action in ("trust", "migrate", "upgrade")]
+assert "\n".join(steps) in migration
+assert " && ".join(steps) in re.sub(r"\\\s+", "", readme)
 for forbidden in ["--no-quarantine", "HOMEBREW_NO_QUARANTINE", "xattr ", "spctl --", "sudo "]:
-    assert forbidden not in recipe + workflow + readme
+    assert forbidden not in recipe + workflow + migration + readme
 print("Verified the Swift source, prebuilt core pins and install command for", version)
 
 # Give the integration test the same validated inputs that Homebrew downloads.
