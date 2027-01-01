@@ -1,12 +1,12 @@
 class Atomhop < Formula
   desc "TUN-free network layer for AI agents"
   homepage "https://github.com/AtomHop/atomhop-cli"
-  version "0.1.0-alpha.4"
+  version "0.1.0-alpha.5"
   license "MIT"
 
   on_macos do
     url "https://github.com/AtomHop/atomhop-cli/releases/download/v#{version}/atomhop-v#{version}-macos-arm64.tar.gz"
-    sha256 "ca40878b7e3987aef229fd44b058406e28901231c8e07ed8e0ce74b2383e2b3b"
+    sha256 "214ca0842345389479fb52167a133c766fbde0a55dbd0e9d02588739ce3e3329"
 
     depends_on arch: :arm64
     depends_on macos: :ventura
@@ -14,7 +14,7 @@ class Atomhop < Formula
 
   on_linux do
     url "https://github.com/AtomHop/atomhop-cli/releases/download/v#{version}/atomhop-v#{version}-linux-x86_64.tar.gz"
-    sha256 "8c3fdd104d82bc091a6b1e47a9cf72b82a60eea7cc2b89e202b8bf833a5a0472"
+    sha256 "8c7a7edc6489f396e70b3f26f285e6757cf4104c6c515484e6186b8239d921d8"
 
     depends_on arch: :x86_64
   end
