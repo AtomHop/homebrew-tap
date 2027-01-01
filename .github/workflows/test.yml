@@ -119,6 +119,10 @@ jobs:
           test ! -e /Applications/ProxyBridge.app
           scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
   migration:
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: [atomhop, atomhop-desktop]
     runs-on: macos-26
     timeout-minutes: 20
     env:
@@ -129,4 +133,4 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Upgrade the previous formula and protect an existing command
-        run: bash scripts/test-migration.sh
+        run: bash scripts/test-migration.sh "${{ matrix.previous }}"

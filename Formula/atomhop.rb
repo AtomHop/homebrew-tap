@@ -1,11 +1,10 @@
 class Atomhop < Formula
   desc "Native macOS menu bar app for managing AI agent proxy routes"
   homepage "https://github.com/AtomHop/AtomHop"
-  url "https://github.com/AtomHop/AtomHop/archive/refs/tags/v0.1.0-alpha.6.tar.gz"
-  version "0.1.0-alpha.6"
-  sha256 "770a18bfafdbf982d2131f0ea673a134e264646f1d234230b164fe2449f66d47"
+  url "https://github.com/AtomHop/AtomHop/archive/refs/tags/v0.1.0-alpha.8.tar.gz"
+  version "0.1.0-alpha.8"
+  sha256 "8582952a9751bd220ed59b541fd1866aa42b1134608163160d2d28aa726c698b"
   license "MIT"
-  revision 2
 
   depends_on arch: :arm64
   depends_on :macos
@@ -15,8 +14,8 @@ class Atomhop < Formula
   end
 
   resource "atomhop-core" do
-    url "https://github.com/AtomHop/AtomHop/releases/download/v0.1.0-alpha.6/atomhop-core-v0.1.0-alpha.6-macos-arm64.tar.gz"
-    sha256 "8d678f6dd45eaf78646d2764934f8aaae2c1631a8aec58aff617d306a3d0ce85"
+    url "https://github.com/AtomHop/AtomHop/releases/download/v0.1.0-alpha.8/atomhop-core-v0.1.0-alpha.8-macos-arm64.tar.gz"
+    sha256 "78aaf4ab430c0c3ecece8cc076963cfc7b5bcb8e49eb0cef87380684de501f72"
   end
 
   # Keep the locally signed bundle intact, including the embedded license files.
@@ -52,8 +51,10 @@ class Atomhop < Formula
   def caveats
     <<~EOS
       Run atomhop to open AtomHop.
-      The proxy starts off. Only routing selected apps requires ProxyBridge.
-      You can request its installer in Settings.
+      Quit other network proxy clients before approving access.
+      AtomHop reuses a compatible ProxyBridge installation or offers the bundled installer.
+      Review the Cloudflare Application Terms and approve network access on first launch.
+      Routing starts off. Import servers and select a System Route before turning it on.
     EOS
   end
 
@@ -63,6 +64,11 @@ class Atomhop < Formula
     refute_path_exists app/"Contents/Helpers"
     refute_path_exists app/"Contents/Library/SystemExtensions"
     assert_path_exists app/"Contents/Resources/Core/THIRD-PARTY.md"
+    assert_path_exists app/"Contents/Resources/ProxyBridge.pkg"
+    assert_path_exists app/"Contents/Resources/ProxyBridge-LICENSE"
+    %w[gfw proxy telegramcidr tld-not-cn].each do |list|
+      assert_operator (app/"Contents/Resources/Coverage/#{list}.txt").size, :>, 0
+    end
     assert_empty app.glob("**/*.{a,dylib,h,o}")
     assert_equal [app/"Contents/MacOS/AtomHop"], app.glob("**/*").select { |path| path.file? && path.executable? }
     info = app/"Contents/Info.plist"

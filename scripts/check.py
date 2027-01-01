@@ -55,7 +55,9 @@ assert set(re.findall(r"\d+\.\d+\.\d+-alpha\.\d+", readme)) == {version}
 assert re.findall(r"^ +run: (brew install .+)$", workflow, re.MULTILINE) == [command]
 migration = Path("scripts/test-migration.sh").read_text()
 steps = ["brew " + action + " --formula atomhop/tap/atomhop" for action in ("trust", "migrate", "upgrade")]
-assert "\n".join(steps) in migration
+assert re.findall(r"^\s*(brew (?:trust|migrate|upgrade) --formula atomhop/tap/atomhop)$",
+                  migration, re.MULTILINE) == steps
+assert "previous: [atomhop, atomhop-desktop]" in workflow
 assert " && ".join(steps) in re.sub(r"\\\s+", "", readme)
 for forbidden in ["--no-quarantine", "HOMEBREW_NO_QUARANTINE", "xattr ", "spctl --", "sudo "]:
     assert forbidden not in recipe + workflow + migration + readme

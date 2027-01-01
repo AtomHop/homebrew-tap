@@ -6,7 +6,7 @@ Build and open [AtomHop for Mac](https://github.com/AtomHop/AtomHop) on Apple Si
 brew install atomhop/tap/atomhop && atomhop
 ```
 
-Homebrew checks the SHA-256 hashes of the Swift source and precompiled Rust library for **0.1.0-alpha.6**. The Apple Command Line Tools compile the Swift interface and link the engine into one app executable. You can install without Rust, Cargo or the full Xcode app. If your Mac lacks the tools, run `xcode-select --install` once and finish the Apple installer.
+Homebrew checks the SHA-256 hashes of the Swift source and precompiled Rust library for **0.1.0-alpha.8**. The Apple Command Line Tools compile the Swift interface and link the engine into one app executable. You can install without Rust, Cargo or the full Xcode app. If your Mac lacks the tools, run `xcode-select --install` once and finish the Apple installer.
 
 Homebrew keeps the app and a short launcher script. The launcher asks macOS to open AtomHop and exits. You can close Terminal. The static library is only used at build time.
 
@@ -16,7 +16,13 @@ If you also use the [standalone CLI](https://github.com/AtomHop/atomhop-cli), ke
 
 Run `atomhop` or keep AtomHop in the Dock after first launch. The app lives at `$(brew --prefix)/opt/atomhop/libexec/AtomHop.app`. Homebrew manages the bundle in its own directory and leaves `/Applications` alone. The local build uses an ad hoc signature. Leave macOS security settings enabled.
 
-The proxy starts off. Explicit proxying and WARP work without a separate CLI. Only [routing selected apps](https://github.com/AtomHop/AtomHop#route-selected-apps) needs the official ProxyBridge component and macOS approval. You can request its installer in Settings.
+## First launch
+
+Quit other proxy clients before approving network access. AtomHop requires the [Cloudflare Application Terms](https://www.cloudflare.com/application/terms/) and macOS network approval. Declining closes the app. Reopen it to try again.
+
+AtomHop can reuse a signed ProxyBridge 4.1.3 installation or a compatible 4.x release from 4.3 onward. If the provider is missing, AtomHop offers the original signed installer included in the bundle. Homebrew never runs that installer. Keep the ProxyBridge window closed.
+
+Routing starts off. Import servers from YAML and add at least one to System Route. The first routing session prepares the WARP identity. An agent without its own pool follows System Route. An assigned agent blocks public requests if all its servers fail. See the [Mac guide](https://github.com/AtomHop/AtomHop#first-launch-on-this-branch) for details.
 
 ## Upgrade or remove
 

@@ -16,12 +16,21 @@ xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library scripts/wind
 
 fixture="$RUNNER_TEMP/legacy"
 mkdir -p "$fixture/Formula"
-old="$fixture/Formula/atomhop-desktop.rb"
-git show 6fb9bc16b41a26c54f3db961950b4c5241bba8c7:Formula/atomhop-desktop.rb > "$old"
-# GitHub changed the archive's root directory when the repository name changed case.
-# Keep the original release, recipe, launcher and revision. Re-pin only its source archive.
-sed -i '' -e 's|/AtomHop/atomhop/|/AtomHop/AtomHop/|g' \
-  -e 's/bcf019800f7703f9da5c7eecc68323a7e302ed7e6cc3ab3c337f6864080f9b42/770a18bfafdbf982d2131f0ea673a134e264646f1d234230b164fe2449f66d47/' "$old"
+previous=${1:-atomhop-desktop}
+old="$fixture/Formula/$previous.rb"
+case "$previous" in
+  atomhop)
+    git show 6a42c71e48243aead8e39d70b3ba8d069133ba2b:Formula/atomhop.rb > "$old"
+    cp formula_renames.json "$fixture/"
+    ;;
+  atomhop-desktop)
+    git show 6fb9bc16b41a26c54f3db961950b4c5241bba8c7:Formula/atomhop-desktop.rb > "$old"
+    # The case change in the repository name changed the archive root.
+    sed -i '' -e 's|/AtomHop/atomhop/|/AtomHop/AtomHop/|g' \
+      -e 's/bcf019800f7703f9da5c7eecc68323a7e302ed7e6cc3ab3c337f6864080f9b42/770a18bfafdbf982d2131f0ea673a134e264646f1d234230b164fe2449f66d47/' "$old"
+    ;;
+  *) exit 2 ;;
+esac
 
 commit_fixture() {
   git -C "$fixture" add --all
@@ -30,20 +39,26 @@ commit_fixture() {
 git -C "$fixture" init --initial-branch=main
 commit_fixture "Previous desktop formula"
 brew tap atomhop/tap "$fixture"
-brew install atomhop/tap/atomhop-desktop
-test "$(command -v atomhop-desktop)" = "$prefix/bin/atomhop-desktop"
-test -x "$prefix/opt/atomhop-desktop/libexec/AtomHop.app/Contents/MacOS/AtomHop"
-test ! -e "$prefix/bin/atomhop"
+brew install "atomhop/tap/$previous"
+test "$(command -v "$previous")" = "$prefix/bin/$previous"
+test -x "$prefix/opt/$previous/libexec/AtomHop.app/Contents/MacOS/AtomHop"
+if [[ "$previous" == atomhop-desktop ]]; then test ! -e "$prefix/bin/atomhop"; fi
+before_version=$(plutil -extract AtomHopRelease raw -o - "$prefix/opt/$previous/libexec/AtomHop.app/Contents/Info.plist")
 
 mv "$old" "$RUNNER_TEMP/before.rb"
 cp Formula/atomhop.rb "$fixture/Formula/"
 cp formula_renames.json "$fixture/"
 commit_fixture "Current desktop formula"
 git -C "$(brew --repo atomhop/tap)" pull --ff-only
-# The old formula's trust entry does not cover a renamed formula.
-brew trust --formula atomhop/tap/atomhop
-brew migrate --formula atomhop/tap/atomhop
+if [[ "$previous" == atomhop-desktop ]]; then
+  # The old formula's trust entry does not cover a renamed formula.
+  brew trust --formula atomhop/tap/atomhop
+  brew migrate --formula atomhop/tap/atomhop
+fi
 brew upgrade --formula atomhop/tap/atomhop
+after_version=$(plutil -extract AtomHopRelease raw -o - "$prefix/opt/atomhop/libexec/AtomHop.app/Contents/Info.plist")
+test "$before_version" != "$after_version"
+echo "Upgraded $previous from $before_version to $after_version"
 test "$(command -v atomhop)" = "$prefix/bin/atomhop"
 test ! -e "$prefix/bin/atomhop-desktop"
 test ! -L "$prefix/bin/atomhop-desktop"
