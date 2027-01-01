@@ -20,7 +20,7 @@ previous=${1:-atomhop-desktop}
 old="$fixture/Formula/$previous.rb"
 case "$previous" in
   atomhop)
-    git show 6a42c71e48243aead8e39d70b3ba8d069133ba2b:Formula/atomhop.rb > "$old"
+    git show 1bc8c6ffba222fa9cbf950dbb6461103a473fd5c:Formula/atomhop.rb > "$old"
     cp formula_renames.json "$fixture/"
     ;;
   atomhop-desktop)

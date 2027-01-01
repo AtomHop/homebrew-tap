@@ -1,9 +1,9 @@
 class Atomhop < Formula
   desc "Native macOS menu bar app for managing AI agent proxy routes"
   homepage "https://github.com/AtomHop/AtomHop"
-  url "https://github.com/AtomHop/AtomHop/archive/refs/tags/v0.1.0-alpha.8.tar.gz"
-  version "0.1.0-alpha.8"
-  sha256 "8582952a9751bd220ed59b541fd1866aa42b1134608163160d2d28aa726c698b"
+  url "https://github.com/AtomHop/AtomHop/archive/refs/tags/v0.1.0-alpha.10.tar.gz"
+  version "0.1.0-alpha.10"
+  sha256 "49732479d9f3600b172bce12bd3f7c734ca06850aff7ab265330b65f471016c4"
   license "MIT"
 
   depends_on arch: :arm64
@@ -14,8 +14,8 @@ class Atomhop < Formula
   end
 
   resource "atomhop-core" do
-    url "https://github.com/AtomHop/AtomHop/releases/download/v0.1.0-alpha.8/atomhop-core-v0.1.0-alpha.8-macos-arm64.tar.gz"
-    sha256 "78aaf4ab430c0c3ecece8cc076963cfc7b5bcb8e49eb0cef87380684de501f72"
+    url "https://github.com/AtomHop/AtomHop/releases/download/v0.1.0-alpha.10/atomhop-core-v0.1.0-alpha.10-macos-arm64.tar.gz"
+    sha256 "490c00f6d6c598fa648c83cd57c97d3a256033ee2eb6863c5e5f62d4d26a28f2"
   end
 
   # Keep the locally signed bundle intact, including the embedded license files.
@@ -66,6 +66,10 @@ class Atomhop < Formula
     assert_path_exists app/"Contents/Resources/Core/THIRD-PARTY.md"
     assert_path_exists app/"Contents/Resources/ProxyBridge.pkg"
     assert_path_exists app/"Contents/Resources/ProxyBridge-LICENSE"
+    strings = app/"Contents/Resources/zh-Hans.lproj/Localizable.strings"
+    assert_path_exists strings
+    system "/usr/bin/plutil", "-lint", strings
+    assert_match "Advanced Settings", strings.read
     %w[gfw proxy telegramcidr tld-not-cn].each do |list|
       assert_operator (app/"Contents/Resources/Coverage/#{list}.txt").size, :>, 0
     end

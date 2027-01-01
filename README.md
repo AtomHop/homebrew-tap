@@ -6,7 +6,9 @@ Build and open [AtomHop for Mac](https://github.com/AtomHop/AtomHop) on Apple Si
 brew install atomhop/tap/atomhop && atomhop
 ```
 
-Homebrew checks the SHA-256 hashes of the Swift source and precompiled Rust library for **0.1.0-alpha.8**. The Apple Command Line Tools compile the Swift interface and link the engine into one app executable. You can install without Rust, Cargo or the full Xcode app. If your Mac lacks the tools, run `xcode-select --install` once and finish the Apple installer.
+The app follows the system language by default. Choose English or Simplified Chinese under **Configuration → Language**. Use **Configuration → Proxy Coverage → Advanced Settings** for optional local rules that apply to System Route and dedicated agents.
+
+Homebrew checks the SHA-256 hashes of the Swift source and precompiled Rust library for **0.1.0-alpha.10**. The Apple Command Line Tools compile the Swift interface and link the engine into one app executable. You can install without Rust, Cargo or the full Xcode app. If your Mac lacks the tools, run `xcode-select --install` once and finish the Apple installer.
 
 Homebrew keeps the app and a short launcher script. The launcher asks macOS to open AtomHop and exits. You can close Terminal. The static library is only used at build time.
 
