@@ -1,0 +1,150 @@
+name: Prebuilt engine and local Swift link
+on:
+  push:
+    branches: ["test/static-core-clt-46eca9d"]
+permissions:
+  actions: read
+  contents: read
+env:
+  DESKTOP_URL: https://github.com/AtomHop/atomhop-desktop/archive/refs/tags/v0.1.0-alpha.6.tar.gz
+  DESKTOP_DIGEST: e926afe7a41622214a3dab615d17c792a11fb46402bc9b0103e04b37e05a3eaf
+  ARCHIVE: atomhop-core-macos-arm64.tar.gz
+  HOMEBREW_NO_ANALYTICS: "1"
+jobs:
+  core:
+    name: Build one static Rust library
+    runs-on: macos-26
+    timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Build the pinned engine without a CLI
+        id: build
+        env:
+          RUSTUP_TOOLCHAIN: "1.90.0"
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$DESKTOP_URL" -o source.tar.gz
+          echo "$DESKTOP_DIGEST  source.tar.gz" | shasum -a 256 -c -
+          mkdir desktop
+          tar xzf source.tar.gz --strip-components 1 -C desktop
+          rustup toolchain install 1.90.0 --profile minimal --target aarch64-apple-darwin
+          bash desktop/Scripts/fetch-core.sh "$RUNNER_TEMP/build"
+          core="$RUNNER_TEMP/build/core"
+          test "$(cat "$core/VERSION")" = 0.1.0-alpha.6
+          (cd "$core" && shasum -a 256 -c SHA256SUMS)
+          test -z "$(find "$core" -type f -perm -100)"
+          file "$core/libatomhop_core.a"
+          COPYFILE_DISABLE=1 tar czf "$ARCHIVE" -C "$RUNNER_TEMP/build" core
+          ls -lh "$ARCHIVE"
+          echo "digest=$(shasum -a 256 "$ARCHIVE" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: static-engine
+          path: atomhop-core-macos-arm64.tar.gz
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+  desktop:
+    needs: core
+    name: Link and launch on ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-15, macos-26]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 15
+    env:
+      CORE_DIGEST: ${{ needs.core.outputs.digest }}
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the Command Line Tools and baseline
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -m)" = arm64
+          sw_vers -productVersion
+          brew --version
+          test -x "$DEVELOPER_DIR/usr/bin/swiftc"
+          test "$(xcrun --find swiftc)" = "$DEVELOPER_DIR/usr/bin/swiftc"
+          xcrun --sdk macosx --show-sdk-path
+          xcrun swiftc --version
+          test ! -e /Applications/AtomHop.app
+          test ! -e /Applications/ProxyBridge.app
+          test ! -e "$HOME/Library/Application Support/AtomHop"
+          test ! -e "$(brew --prefix)/opt/atomhop-desktop"
+          if command -v atomhop || command -v atomhop-desktop; then exit 1; fi
+          if brew tap | grep -Fxq atomhop/tap; then exit 1; fi
+          brew list --formula | sort > "$RUNNER_TEMP/before"
+          scutil --proxy > "$RUNNER_TEMP/proxy.before"
+      - name: Download the core from the separate build runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          time gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name static-engine --dir "$RUNNER_TEMP/input"
+      - name: Stage a test tap using the verified archive
+        run: |
+          set -euo pipefail
+          python3 -I scripts/stage-static-core.py
+          tap="$RUNNER_TEMP/fixture"
+          git init --quiet --initial-branch=main "$tap"
+          git -C "$tap" add Formula/atomhop-desktop.rb
+          git -C "$tap" -c user.name=atomhop -c user.email=dev@atomhop.io commit -qm "Stage the static engine test formula"
+          brew tap atomhop/tap "$tap"
+          cmp "$tap/Formula/atomhop-desktop.rb" "$(brew --repo atomhop/tap)/Formula/atomhop-desktop.rb"
+      - name: Install with no Rust build dependency and open the app
+        run: |
+          set -euo pipefail
+          start=$SECONDS
+          brew install atomhop/tap/atomhop-desktop && atomhop-desktop
+          echo "Install and launch request seconds $((SECONDS - start))"
+          app="$(brew --prefix)/opt/atomhop-desktop/libexec/AtomHop.app"
+          test -x "$app/Contents/MacOS/AtomHop"
+          xcrun swiftc -swift-version 5 -warnings-as-errors -parse-as-library scripts/window.swift -o "$RUNNER_TEMP/window"
+          "$RUNNER_TEMP/window" "$app"
+          atomhop-desktop
+          "$RUNNER_TEMP/window" "$app"
+      - name: Check the single executable and installed dependencies
+        run: |
+          set -euo pipefail
+          keg="$(cd "$(brew --prefix)/opt/atomhop-desktop" && pwd -P)"
+          app="$keg/libexec/AtomHop.app"
+          exe="$app/Contents/MacOS/AtomHop"
+          test "$(find "$app" -type f -perm -100)" = "$exe"
+          test -z "$(find "$keg" \( -name '*.a' -o -name '*.dylib' -o -name '*.h' -o -name 'atomhop' \) -print)"
+          file "$exe" "$keg/bin/atomhop-desktop"
+          otool -L "$exe" | awk 'NR > 1 && $1 !~ /^\/(usr\/lib|System\/Library)\// {print; bad=1} END {exit bad}'
+          echo "Only Apple system libraries are dynamically linked"
+          brew list --formula | sort > "$RUNNER_TEMP/after"
+          comm -13 "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" | tee "$RUNNER_TEMP/added"
+          test "$(cat "$RUNNER_TEMP/added")" = atomhop-desktop
+          brew test atomhop/tap/atomhop-desktop
+      - name: Exercise the same engine in the guarded loopback suite
+        run: |
+          set -euo pipefail
+          app="$(brew --prefix)/opt/atomhop-desktop/libexec/AtomHop.app"
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$DESKTOP_URL" -o swift.tar.gz
+          echo "$DESKTOP_DIGEST  swift.tar.gz" | shasum -a 256 -c -
+          mkdir desktop
+          tar xzf swift.tar.gz --strip-components 1 -C desktop
+          tar xzf "$RUNNER_TEMP/input/$ARCHIVE" -C "$RUNNER_TEMP/input"
+          bash desktop/Scripts/test.sh "$app" "$RUNNER_TEMP/input/core"
+      - name: Verify removal and unchanged system proxy
+        if: always()
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          prefix="$(brew --prefix)"
+          if [[ -d "$prefix/opt/atomhop-desktop" && -f "$RUNNER_TEMP/before" ]]; then
+            brew uninstall --formula atomhop/tap/atomhop-desktop
+            test ! -e "$prefix/opt/atomhop-desktop"
+            test ! -e "$prefix/bin/atomhop-desktop"
+          fi
+          if [[ -f "$RUNNER_TEMP/proxy.before" ]]; then
+            scutil --proxy | diff -u "$RUNNER_TEMP/proxy.before" -
+          fi
+          test ! -e /Applications/ProxyBridge.app
