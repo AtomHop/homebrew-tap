@@ -1,0 +1,42 @@
+name: Homebrew
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  HOMEBREW_NO_ENV_HINTS: "1"
+jobs:
+  tap:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the preinstalled Linuxbrew
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Install the CLI from this exact tap commit
+        run: |
+          set -euo pipefail
+          brew --version
+          brew tap atomhop/tap "$GITHUB_WORKSPACE"
+          test "$(git -C "$(brew --repo atomhop/tap)" rev-parse HEAD)" = "$(git rev-parse HEAD)"
+          brew install --formula atomhop/tap/atomhop
+          atomhop version
+          brew test atomhop/tap/atomhop
+      - name: Remove the CLI and tap
+        run: |
+          brew uninstall atomhop/tap/atomhop
+          brew untap atomhop/tap
