@@ -20,7 +20,7 @@ The proxy starts off. Explicit proxying and WARP work without a separate CLI. On
 
 ## Upgrade or remove
 
-Quit AtomHop before updating or removing it. To update, run `brew update` followed by `brew upgrade --formula atomhop/tap/atomhop`. To remove the app and its launcher, run `brew uninstall --formula atomhop/tap/atomhop`. Your profile, WARP identity and any independent ProxyBridge installation remain in place.
+Quit AtomHop before updating or removing it. To update, run `brew update` followed by `brew upgrade --formula atomhop/tap/atomhop`. To remove the app, its launcher and any older revisions after an upgrade, run `brew cleanup atomhop/tap/atomhop && brew uninstall --formula atomhop/tap/atomhop`. Your profile, WARP identity and any independent ProxyBridge installation remain in place.
 
 **Upgrading from the `atomhop-desktop` formula?** Quit the app first. Homebrew tracks permission by formula name. Review the [renamed formula](Formula/atomhop.rb), then trust only that formula and upgrade.
 

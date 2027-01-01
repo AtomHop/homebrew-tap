@@ -59,13 +59,18 @@ test ! -L "$target"
 printf '#!/bin/sh\necho standalone\n' > "$RUNNER_TEMP/standalone"
 (set -C; cat "$RUNNER_TEMP/standalone" > "$target")
 chmod 755 "$target"
-if brew link atomhop/tap/atomhop; then exit 1; fi
+if brew link atomhop/tap/atomhop > "$RUNNER_TEMP/link.log" 2>&1; then exit 1; fi
+grep -Fq 'bin/atomhop' "$RUNNER_TEMP/link.log"
+grep -Fq 'already exists' "$RUNNER_TEMP/link.log"
 test ! -L "$target"
 cmp "$RUNNER_TEMP/standalone" "$target"
 test "$("$target")" = standalone
 mv "$target" "$RUNNER_TEMP/preserved"
 brew link atomhop/tap/atomhop
 test -L "$target"
+# Some runners retain the previous revision after an upgrade.
+brew cleanup atomhop/tap/atomhop
+test -x "$prefix/opt/atomhop/libexec/AtomHop.app/Contents/MacOS/AtomHop"
 brew uninstall --formula atomhop/tap/atomhop
 test ! -L "$target"
 test ! -e "$target"
